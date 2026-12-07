@@ -3,11 +3,14 @@ import { BASE_CARDS, DECKS, LEVELS } from '../data/decks';
 import {
   advanceSession,
   buildSessionCards,
+  countMixCards,
   createGameSession,
   formatTimerSeconds,
   getEffectiveCards,
   getLevelProgress,
   pickQuickReto,
+  removeCardFromSession,
+  sanitizeSession,
 } from './session';
 
 describe('decks dataset integrity', () => {
@@ -120,12 +123,10 @@ describe('session builders and progression', () => {
     const s1 = advanceSession(session, 'next');
     expect(s1.currentIndex).toBe(1);
     expect(s1.turnIndex).toBe(1);
-    expect(s1.skippedIds).toEqual([]);
 
     const s2 = advanceSession(s1, 'skip');
     expect(s2.currentIndex).toBe(2);
     expect(s2.turnIndex).toBe(0);
-    expect(s2.skippedIds).toEqual([session.cardIds[1]]);
 
     const s3 = advanceSession(s2, 'prev');
     expect(s3.currentIndex).toBe(1);
@@ -158,7 +159,6 @@ describe('session builders and progression', () => {
           levelId: 'original-n1',
           text: 'Carta propia de prueba',
           timerSeconds: 15,
-          createdAt: 1000,
         },
       ],
     );
@@ -182,5 +182,85 @@ describe('session builders and progression', () => {
     expect(formatTimerSeconds(5)).toBe('00:05');
     expect(formatTimerSeconds(60)).toBe('01:00');
     expect(formatTimerSeconds(240)).toBe('04:00');
+  });
+
+  it('sanitizes persisted sessions and discards corrupt or empty data', () => {
+    const validIds = new Set(BASE_CARDS.map((c) => c.id));
+    expect(sanitizeSession(null, validIds)).toBeNull();
+    expect(sanitizeSession({ id: 'x' }, validIds)).toBeNull();
+    expect(
+      sanitizeSession(
+        {
+          id: 's1',
+          title: 'Test',
+          source: { type: 'deck', deckId: 'original' },
+          cardIds: ['missing-id'],
+          currentIndex: 0,
+        },
+        validIds,
+      ),
+    ).toBeNull();
+
+    const cleaned = sanitizeSession(
+      {
+        id: 's1',
+        title: 'Test',
+        source: { type: 'level', deckId: 'original', levelId: 'original-n1' },
+        cardIds: ['missing-id', 'original-n1-01', 'original-n1-02'],
+        currentIndex: 99,
+        turnIndex: 1,
+      },
+      validIds,
+    );
+    expect(cleaned).toEqual({
+      id: 's1',
+      title: 'Test',
+      source: { type: 'level', deckId: 'original', levelId: 'original-n1' },
+      cardIds: ['original-n1-01', 'original-n1-02'],
+      currentIndex: 2,
+      turnIndex: 1,
+      quickRetosUsed: [],
+    });
+  });
+
+  it('removes deleted custom cards from active sessions without skipping the current card', () => {
+    const base = {
+      id: 's1',
+      title: 'Mix',
+      source: { type: 'level', deckId: 'original', levelId: 'original-n1' } as const,
+      cardIds: ['c1', 'c2', 'c3'],
+      currentIndex: 2,
+      turnIndex: 0 as const,
+      quickRetosUsed: [],
+    };
+    const afterBefore = removeCardFromSession(base, 'c1');
+    expect(afterBefore?.cardIds).toEqual(['c2', 'c3']);
+    expect(afterBefore?.currentIndex).toBe(1);
+    expect(afterBefore?.cardIds[afterBefore.currentIndex]).toBe('c3');
+
+    expect(
+      removeCardFromSession({ ...base, cardIds: ['c1'], currentIndex: 0 }, 'c1'),
+    ).toBeNull();
+  });
+
+  it('countMixCards matches buildSessionCards length without shuffling', () => {
+    const mix = {
+      levelIds: ['original-n1', 'retos-all', 'picante-n1'] as const,
+      order: 'shuffled' as const,
+      onlyUnplayed: true,
+      includeCierreAtEnd: true,
+    };
+    const played = ['original-n1-01', 'retos-all-01'];
+    const built = buildSessionCards(
+      BASE_CARDS,
+      { type: 'mix', mix: { ...mix, levelIds: [...mix.levelIds] } },
+      { defaultOrder: 'shuffled', playedIds: played, rng: () => 0.5 },
+    );
+    const counted = countMixCards(
+      BASE_CARDS,
+      { ...mix, levelIds: [...mix.levelIds] },
+      played,
+    );
+    expect(counted).toBe(built.length);
   });
 });

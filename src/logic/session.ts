@@ -60,7 +60,6 @@ export function getEffectiveCards(
 export interface BuildSessionOptions {
   defaultOrder: 'original' | 'shuffled';
   playedIds?: readonly string[];
-  onlyUnplayed?: boolean;
   rng?: () => number;
 }
 
@@ -83,11 +82,7 @@ export function buildSessionCards(
   const shouldShuffle = options.defaultOrder === 'shuffled';
 
   if (source.type === 'level') {
-    let pool = allCards.filter((c) => c.levelId === source.levelId);
-    if (options.onlyUnplayed) {
-      const unplayed = pool.filter((c) => !playedSet.has(c.id));
-      if (unplayed.length > 0) pool = unplayed;
-    }
+    const pool = allCards.filter((c) => c.levelId === source.levelId);
     return orderCardsInLevel(pool, shouldShuffle, rng);
   }
 
@@ -95,11 +90,7 @@ export function buildSessionCards(
     const deck = DECK_BY_ID[source.deckId];
     const result: Card[] = [];
     for (const levelId of deck.levelIds) {
-      let pool = allCards.filter((c) => c.levelId === levelId);
-      if (options.onlyUnplayed) {
-        const unplayed = pool.filter((c) => !playedSet.has(c.id));
-        if (unplayed.length > 0) pool = unplayed;
-      }
+      const pool = allCards.filter((c) => c.levelId === levelId);
       // Retos is always unordered by official rule unless user explicitly forced original order
       const shuffleThisLevel =
         source.deckId === 'retos' ? shouldShuffle : shouldShuffle && levelId !== 'original-cierre';
@@ -150,6 +141,31 @@ function buildMixCards(
   return ordered;
 }
 
+export function countMixCards(
+  allCards: readonly Card[],
+  mix: MixConfig,
+  playedIds: readonly string[],
+): number {
+  const selectedIds = new Set(mix.levelIds);
+  if (mix.includeCierreAtEnd) {
+    selectedIds.delete('original-cierre');
+  }
+  const playedSet = mix.onlyUnplayed ? new Set(playedIds) : null;
+
+  let count = 0;
+  let cierreCount = 0;
+  for (const card of allCards) {
+    if (mix.includeCierreAtEnd && card.levelId === 'original-cierre') {
+      cierreCount += 1;
+      continue;
+    }
+    if (!selectedIds.has(card.levelId)) continue;
+    if (playedSet && playedSet.has(card.id)) continue;
+    count += 1;
+  }
+  return count + cierreCount;
+}
+
 export function getSessionTitle(source: SessionSource): string {
   if (source.type === 'level') {
     return `${DECK_BY_ID[source.deckId].title} · ${LEVEL_BY_ID[source.levelId].shortTitle}`;
@@ -172,10 +188,8 @@ export function createGameSession(
     source,
     cardIds: cards.map((c) => c.id),
     currentIndex: 0,
-    skippedIds: [],
     turnIndex: 0,
     quickRetosUsed: [],
-    startedAt: Date.now(),
   };
 }
 
@@ -196,24 +210,96 @@ export function advanceSession(
   }
 
   if (session.currentIndex >= total) return session;
-  const currentCardId = session.cardIds[session.currentIndex];
-
-  if (action === 'skip') {
-    const skippedIds = session.skippedIds.includes(currentCardId)
-      ? session.skippedIds
-      : [...session.skippedIds, currentCardId];
-    return {
-      ...session,
-      skippedIds,
-      currentIndex: Math.min(total, session.currentIndex + 1),
-      turnIndex: nextTurn,
-    };
-  }
 
   return {
     ...session,
     currentIndex: Math.min(total, session.currentIndex + 1),
     turnIndex: nextTurn,
+  };
+}
+
+function isValidSessionSource(raw: unknown): raw is SessionSource {
+  if (!raw || typeof raw !== 'object') return false;
+  const s = raw as Record<string, unknown>;
+  if (s.type === 'level') {
+    return (
+      typeof s.deckId === 'string' &&
+      s.deckId in DECK_BY_ID &&
+      typeof s.levelId === 'string' &&
+      s.levelId in LEVEL_BY_ID
+    );
+  }
+  if (s.type === 'deck') {
+    return typeof s.deckId === 'string' && s.deckId in DECK_BY_ID;
+  }
+  if (s.type === 'mix') {
+    const mix = s.mix as Record<string, unknown> | undefined;
+    return Boolean(
+      mix &&
+        typeof mix === 'object' &&
+        Array.isArray(mix.levelIds) &&
+        (mix.order === 'progressive' || mix.order === 'shuffled'),
+    );
+  }
+  return false;
+}
+
+export function sanitizeSession(
+  raw: unknown,
+  validCardIds: ReadonlySet<string>,
+): GameSession | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const obj = raw as Record<string, unknown>;
+  if (typeof obj.id !== 'string' || typeof obj.title !== 'string') return null;
+  if (!isValidSessionSource(obj.source)) return null;
+  if (!Array.isArray(obj.cardIds)) return null;
+
+  const filteredIds = obj.cardIds.filter(
+    (id): id is string => typeof id === 'string' && validCardIds.has(id),
+  );
+  if (filteredIds.length === 0) return null;
+
+  const rawIndex =
+    typeof obj.currentIndex === 'number' && Number.isFinite(obj.currentIndex)
+      ? Math.trunc(obj.currentIndex)
+      : 0;
+  const clampedIndex = Math.max(0, Math.min(filteredIds.length, rawIndex));
+  const turnIndex: 0 | 1 = obj.turnIndex === 1 ? 1 : 0;
+  const quickRetosUsed = Array.isArray(obj.quickRetosUsed)
+    ? obj.quickRetosUsed.filter((id): id is string => typeof id === 'string')
+    : [];
+
+  return {
+    id: obj.id,
+    title: obj.title,
+    source: obj.source,
+    cardIds: filteredIds,
+    currentIndex: clampedIndex,
+    turnIndex,
+    quickRetosUsed,
+  };
+}
+
+export function removeCardFromSession(
+  session: GameSession | null,
+  cardId: string,
+): GameSession | null {
+  if (!session) return null;
+  const filteredIds = session.cardIds.filter((id) => id !== cardId);
+  if (filteredIds.length === 0) return null;
+
+  const removedBefore = session.cardIds
+    .slice(0, session.currentIndex)
+    .filter((id) => id === cardId).length;
+  const nextIndex = Math.max(
+    0,
+    Math.min(filteredIds.length, session.currentIndex - removedBefore),
+  );
+
+  return {
+    ...session,
+    cardIds: filteredIds,
+    currentIndex: nextIndex,
   };
 }
 

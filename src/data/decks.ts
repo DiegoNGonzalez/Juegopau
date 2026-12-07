@@ -6,7 +6,6 @@ export const DECKS: DeckMeta[] = [
     "title": "Che, Contame",
     "subtitle": "75 preguntas en tres niveles para charlar sin filtro, más el Cierre.",
     "accentColor": "#fb6668",
-    "isDarkAtmosphere": false,
     "levelIds": [
       "original-n1",
       "original-n2",
@@ -41,7 +40,6 @@ export const DECKS: DeckMeta[] = [
     "title": "Che, Picante",
     "subtitle": "60 cartas que suben de a poco en cuatro tramos, de Rompehielo a Retos Picantes.",
     "accentColor": "#c3213f",
-    "isDarkAtmosphere": true,
     "levelIds": [
       "picante-n1",
       "picante-n2",
@@ -71,7 +69,6 @@ export const DECKS: DeckMeta[] = [
     "title": "Retos",
     "subtitle": "30 desafíos sin orden para jugar solos o intercalar en cualquier momento.",
     "accentColor": "#238779",
-    "isDarkAtmosphere": false,
     "levelIds": [
       "retos-all"
     ],
@@ -134,8 +131,7 @@ export const LEVELS: LevelMeta[] = [
     "subtitle": "Un minuto en silencio mirándose a los ojos.",
     "bgColor": "#e8b33d",
     "textColor": "#1a1817",
-    "order": 9,
-    "isBonusOrClosing": true
+    "order": 9
   },
   {
     "id": "retos-all",
@@ -155,8 +151,7 @@ export const LEVELS: LevelMeta[] = [
     "subtitle": "15 cartas para encender la charla.",
     "bgColor": "#8f485c",
     "textColor": "#ffffff",
-    "order": 5,
-    "isPicante": true
+    "order": 5
   },
   {
     "id": "picante-n2",
@@ -166,8 +161,7 @@ export const LEVELS: LevelMeta[] = [
     "subtitle": "15 cartas más directas y cercanas.",
     "bgColor": "#c3213f",
     "textColor": "#ffffff",
-    "order": 6,
-    "isPicante": true
+    "order": 6
   },
   {
     "id": "picante-n3",
@@ -177,8 +171,7 @@ export const LEVELS: LevelMeta[] = [
     "subtitle": "15 cartas sin rodeos sobre deseo y fantasías.",
     "bgColor": "#5b2142",
     "textColor": "#ffffff",
-    "order": 7,
-    "isPicante": true
+    "order": 7
   },
   {
     "id": "picante-bonus",
@@ -188,9 +181,7 @@ export const LEVELS: LevelMeta[] = [
     "subtitle": "15 desafíos físicos y de contacto suave.",
     "bgColor": "#49111f",
     "textColor": "#ffffff",
-    "order": 8,
-    "isBonusOrClosing": true,
-    "isPicante": true
+    "order": 8
   }
 ];
 

@@ -69,11 +69,12 @@ export function CardStage({
   const pointerStartRef = useRef<{ x: number; y: number } | null>(null);
 
   const showLevelTransition = useMemo(() => {
+    if (session.source.type === 'mix' && session.source.mix.order === 'shuffled') return false;
     if (!currentCard || !prevCard) return false;
     if (currentCard.levelId === prevCard.levelId) return false;
     const key = `${session.id}-${currentCard.levelId}-${session.currentIndex}`;
     return dismissedLevelBanner !== key;
-  }, [currentCard, prevCard, session.id, session.currentIndex, dismissedLevelBanner]);
+  }, [session.source, currentCard, prevCard, session.id, session.currentIndex, dismissedLevelBanner]);
 
   const transitionKey = currentCard
     ? `${session.id}-${currentCard.levelId}-${session.currentIndex}`
@@ -86,6 +87,7 @@ export function CardStage({
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (quickReto) return;
       if (document.querySelector('dialog[open]')) return;
       const tag = (e.target as HTMLElement | null)?.tagName;
@@ -117,6 +119,7 @@ export function CardStage({
 
   const handlePointerDown = (e: React.PointerEvent) => {
     if ((e.target as HTMLElement).closest('button')) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
     pointerStartRef.current = { x: e.clientX, y: e.clientY };
     setIsDragging(true);
   };
@@ -229,9 +232,7 @@ export function CardStage({
               Recorrieron {total} {total === 1 ? 'carta' : 'cartas'} de {session.title}. Ojalá la charla siga más allá del mazo.
             </p>
             <div className="interlude-actions">
-              {closingCardAvailable &&
-              !(session.source.type === 'deck' && session.source.deckId === 'original') &&
-              !(session.source.type === 'level' && session.source.levelId === 'original-cierre') ? (
+              {closingCardAvailable && !session.cardIds.includes('original-cierre-01') ? (
                 <button
                   type="button"
                   className="btn-primary btn-coral"

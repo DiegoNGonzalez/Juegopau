@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { DECK_BY_ID, DECKS } from '../data/decks';
 import type { DeckId } from '../types/game';
 import { ModalDialog } from './ModalDialog';
@@ -11,6 +11,13 @@ interface RulesDialogProps {
 
 export function RulesDialog({ open, onClose, initialDeck = 'original' }: RulesDialogProps) {
   const [activeTab, setActiveTab] = useState<DeckId>(initialDeck);
+
+  useEffect(() => {
+    if (open) {
+      setActiveTab(initialDeck);
+    }
+  }, [open, initialDeck]);
+
   const deck = DECK_BY_ID[activeTab];
 
   return (
@@ -24,14 +31,12 @@ export function RulesDialog({ open, onClose, initialDeck = 'original' }: RulesDi
         </button>
       }
     >
-      <div className="segmented" role="tablist" aria-label="Elegir mazo">
+      <div className="segmented" role="group" aria-label="Elegir mazo">
         {DECKS.map((d) => (
           <button
             key={d.id}
             type="button"
-            role="tab"
             className="segmented-btn"
-            aria-selected={activeTab === d.id}
             aria-pressed={activeTab === d.id}
             onClick={() => setActiveTab(d.id)}
           >

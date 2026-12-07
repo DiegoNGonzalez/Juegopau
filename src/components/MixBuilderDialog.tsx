@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { DECKS, LEVEL_BY_ID } from '../data/decks';
-import { buildSessionCards } from '../logic/session';
+import { countMixCards } from '../logic/session';
 import type { Card, LevelId, MixConfig } from '../types/game';
 import { ModalDialog } from './ModalDialog';
 
@@ -43,14 +43,17 @@ export function MixBuilderDialog({
   );
 
   const previewCount = useMemo(
-    () =>
-      buildSessionCards(
-        allCards,
-        { type: 'mix', mix: mixConfig },
-        { defaultOrder: order === 'shuffled' ? 'shuffled' : 'original', playedIds },
-      ).length,
-    [allCards, mixConfig, order, playedIds],
+    () => countMixCards(allCards, mixConfig, playedIds),
+    [allCards, mixConfig, playedIds],
   );
+
+  const levelCardCounts = useMemo(() => {
+    const counts = new Map<LevelId, number>();
+    for (const card of allCards) {
+      counts.set(card.levelId, (counts.get(card.levelId) ?? 0) + 1);
+    }
+    return counts;
+  }, [allCards]);
 
   const selectableLevels = useMemo(
     () =>
@@ -96,7 +99,7 @@ export function MixBuilderDialog({
             </div>
             {levels.map((level) => {
               const checked = selectedLevels.includes(level.id);
-              const count = allCards.filter((c) => c.levelId === level.id).length;
+              const count = levelCardCounts.get(level.id) ?? 0;
               return (
                 <label key={level.id} className="check-row">
                   <span className="check-row-left">

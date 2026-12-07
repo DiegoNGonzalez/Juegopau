@@ -5,13 +5,14 @@ import {
   createGameSession,
   getEffectiveCards,
   pickQuickReto,
+  removeCardFromSession,
+  sanitizeSession,
 } from '../logic/session';
 import type {
   Card,
   CardOverride,
   CustomCard,
   DeckId,
-  GameSession,
   LevelId,
   PersistedState,
   SessionSource,
@@ -50,6 +51,15 @@ function loadState(): PersistedState {
     if (!raw) return { ...DEFAULT_STATE, theme: themeFromMeta };
     const parsed = JSON.parse(raw) as Partial<PersistedState>;
     if (parsed.version !== 1) return { ...DEFAULT_STATE, theme: themeFromMeta };
+
+    const customCards = Array.isArray(parsed.customCards) ? parsed.customCards : [];
+    const overrides =
+      parsed.overrides && typeof parsed.overrides === 'object' ? parsed.overrides : {};
+    const validIds = new Set([
+      ...BASE_CARDS.map((c) => c.id),
+      ...customCards.map((c) => c.id),
+    ]);
+
     return {
       ...DEFAULT_STATE,
       ...parsed,
@@ -59,8 +69,9 @@ function loadState(): PersistedState {
           : ['', ''],
       playedIds: Array.isArray(parsed.playedIds) ? parsed.playedIds : [],
       favoriteIds: Array.isArray(parsed.favoriteIds) ? parsed.favoriteIds : [],
-      overrides: parsed.overrides && typeof parsed.overrides === 'object' ? parsed.overrides : {},
-      customCards: Array.isArray(parsed.customCards) ? parsed.customCards : [],
+      overrides,
+      customCards,
+      activeSession: sanitizeSession(parsed.activeSession, validIds),
       theme: themeFromMeta,
     };
   } catch {
@@ -124,13 +135,12 @@ export function useGameStore() {
   }, [allCards]);
 
   const startSession = useCallback(
-    (source: SessionSource, onlyUnplayed = false) => {
+    (source: SessionSource) => {
       const orderForSession =
         source.type === 'mix' ? (source.mix.order === 'shuffled' ? 'shuffled' : 'original') : state.defaultOrder;
       const session = createGameSession(allCards, source, {
         defaultOrder: orderForSession,
         playedIds: state.playedIds,
-        onlyUnplayed,
       });
       setState((prev) => ({ ...prev, activeSession: session }));
       return session;
@@ -268,7 +278,6 @@ export function useGameStore() {
         levelId: input.levelId,
         text: input.text.trim(),
         timerSeconds: input.timerSeconds,
-        createdAt: Date.now(),
       };
       setState((prev) => ({
         ...prev,
@@ -280,30 +289,13 @@ export function useGameStore() {
   );
 
   const deleteCustomCard = useCallback((cardId: string) => {
-    setState((prev) => {
-      const nextCustom = prev.customCards.filter((c) => c.id !== cardId);
-      const nextPlayed = prev.playedIds.filter((id) => id !== cardId);
-      const nextFavs = prev.favoriteIds.filter((id) => id !== cardId);
-      let nextSession: GameSession | null = prev.activeSession;
-      if (nextSession) {
-        const filteredIds = nextSession.cardIds.filter((id) => id !== cardId);
-        nextSession =
-          filteredIds.length === 0
-            ? null
-            : {
-                ...nextSession,
-                cardIds: filteredIds,
-                currentIndex: Math.min(nextSession.currentIndex, filteredIds.length),
-              };
-      }
-      return {
-        ...prev,
-        customCards: nextCustom,
-        playedIds: nextPlayed,
-        favoriteIds: nextFavs,
-        activeSession: nextSession,
-      };
-    });
+    setState((prev) => ({
+      ...prev,
+      customCards: prev.customCards.filter((c) => c.id !== cardId),
+      playedIds: prev.playedIds.filter((id) => id !== cardId),
+      favoriteIds: prev.favoriteIds.filter((id) => id !== cardId),
+      activeSession: removeCardFromSession(prev.activeSession, cardId),
+    }));
   }, []);
 
   const updatePlayerNames = useCallback((names: [string, string]) => {

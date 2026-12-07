@@ -32,8 +32,6 @@ export interface LevelMeta {
   bgColor: string;
   textColor: string;
   order: number;
-  isBonusOrClosing?: boolean;
-  isPicante?: boolean;
 }
 
 export interface DeckRule {
@@ -47,7 +45,6 @@ export interface DeckMeta {
   title: string;
   subtitle: string;
   accentColor: string;
-  isDarkAtmosphere?: boolean;
   rules: DeckRule[];
   levelIds: LevelId[];
 }
@@ -63,7 +60,6 @@ export interface CustomCard {
   levelId: LevelId;
   text: string;
   timerSeconds?: number;
-  createdAt: number;
 }
 
 export interface MixConfig {
@@ -84,10 +80,8 @@ export interface GameSession {
   source: SessionSource;
   cardIds: string[];
   currentIndex: number;
-  skippedIds: string[];
   turnIndex: 0 | 1;
   quickRetosUsed: string[];
-  startedAt: number;
 }
 
 export type ThemePreference = 'system' | 'light' | 'dark';

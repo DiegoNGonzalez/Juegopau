@@ -40,7 +40,7 @@ export function SettingsDialog({
     setConfirmReset(false);
   }, [open, playerNames]);
 
-  const handleClose = () => {
+  const handleSave = () => {
     onSaveNames([nameA.trim(), nameB.trim()]);
     onClose();
   };
@@ -48,10 +48,10 @@ export function SettingsDialog({
   return (
     <ModalDialog
       open={open}
-      onClose={handleClose}
+      onClose={onClose}
       title="Ajustes"
       footer={
-        <button type="button" className="btn-primary" onClick={handleClose}>
+        <button type="button" className="btn-primary" onClick={handleSave}>
           Guardar
         </button>
       }
